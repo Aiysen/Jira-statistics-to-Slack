@@ -152,6 +152,21 @@ class JiraClient {
     );
   }
 
+  async getIssueLabels(issueKey) {
+    logger.debug('Fetching issue labels', { issueKey });
+
+    return retry(
+      async () => {
+        const response = await this.client.get(`/rest/api/3/issue/${issueKey}`, {
+          params: { fields: 'labels' }
+        });
+        const labels = response.data.fields?.labels;
+        return Array.isArray(labels) ? labels : [];
+      },
+      { context: { endpoint: `/rest/api/3/issue/${issueKey}` } }
+    );
+  }
+
   async getIssueSummary(issueKey) {
     logger.debug('Fetching issue summary', { issueKey });
 

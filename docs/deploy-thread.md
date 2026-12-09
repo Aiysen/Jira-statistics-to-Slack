@@ -38,12 +38,13 @@
 
 ### Упоминания в Slack
 
-Справочник member ID: `src/slack/members.js` (`gevork`, `jegor`, `vitaly` → Slack ID). По умолчанию при завершении деплоя пингуются **Gevork** и **Jegor**; при конфликте MR — **Jegor**.
+Справочник member ID: `src/slack/members.js` (`gevork`, `jegor`, `vitaly`, `maria` → Slack ID). По умолчанию при завершении деплоя пингуются **Gevork** и **Jegor**; при конфликте MR — **Jegor**. Если на задаче есть метка `БезТестирования`, в сообщении `Ready for Deploy` дополнительно пингуется **Maria Liubimtceva** и пишется, что задача загружается на прод без тестирования.
 
 Переменные окружения (необязательны, переопределяют дефолт):
 
 - `SLACK_DEPLOY_DONE_MENTIONS` — алиасы через запятую/пробел (`gevork,jegor`), member ID или `<@U…>`.
 - `SLACK_MENTION_DEPLOY_CONFLICT` — один алиас, ID или `<@U…>`.
+- `SLACK_MENTION_DEPLOY_NO_TEST` — один алиас, ID или `<@U…>` для метки `БезТестирования` (по умолчанию `maria`).
 
 Новый человек: добавить запись в `SLACK_MEMBERS` в коде и при необходимости указать алиас в env.
 

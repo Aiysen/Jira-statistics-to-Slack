@@ -1,5 +1,9 @@
 const logger = require('../utils/logger');
-const { resolveSlackMentions, DEFAULT_SLACK_DEPLOY_CONFLICT } = require('../slack/members');
+const {
+  resolveSlackMentions,
+  DEFAULT_SLACK_DEPLOY_CONFLICT,
+  DEFAULT_SLACK_DEPLOY_NO_TEST,
+} = require('../slack/members');
 const { getGitlabProjects } = require('../gitlab/config');
 
 const DEDUP_WINDOW_MS = 60 * 60 * 1000;
@@ -17,6 +21,8 @@ const DEPLOY_CONDITION_PHRASES = [
 ];
 const DEPLOY_CONDITION_WARNING =
   '⚠️ *Внимание:* в комментариях задачи указаны дополнительные условия загрузки на продакшен. Проверьте комментарии перед выкладкой.';
+const UNTESTED_DEPLOY_LABEL = 'БезТестирования';
+const UNTESTED_DEPLOY_NOTICE = 'Задача загружается на прод без тестирования.';
 
 function isFromTestBranch(name) {
   return name.includes(FROM_TEST_MARKER);
@@ -48,15 +54,20 @@ class WebhookHandler {
       projects.map(project => this._processProject(issueKey, summary, project))
     );
 
-    const comments = await this._fetchIssueComments(issueKey);
+    const [comments, labels] = await Promise.all([
+      this._fetchIssueComments(issueKey),
+      this._fetchIssueLabels(issueKey),
+    ]);
     const branchHint = this._resolveBranchHint(comments, results);
     const hasDeployCondition = this._hasDeployConditionInComments(comments);
+    const untestedDeploy = this._hasUntestedDeployLabel(labels);
     const message = this._formatSlackMessage(
       issueKey,
       summary,
       results,
       branchHint,
-      hasDeployCondition
+      hasDeployCondition,
+      untestedDeploy
     );
     const slackResult = await this.slackClient.postDeployNotification(message);
     this.slackClient.rememberDeployThread(issueKey, slackResult?.ts);
@@ -344,10 +355,14 @@ class WebhookHandler {
     logger.info('Conflict note posted to MR', { projectId, mrIid });
   }
 
-  _formatSlackMessage(issueKey, summary, results, branchHint = null, hasDeployCondition = false) {
+  _formatSlackMessage(issueKey, summary, results, branchHint = null, hasDeployCondition = false, untestedDeploy = false) {
     const jiraUrl = `${this.jiraBaseURL}/browse/${issueKey}`;
     let message = `🚀 *Ready for Deploy* — ${issueKey}: ${summary}\n`;
     message += `Jira: <${jiraUrl}|${issueKey}>\n`;
+
+    if (untestedDeploy) {
+      message += `${this._formatUntestedDeployNotice()}\n`;
+    }
 
     const relevant = results.filter(r => r.status !== 'no_branch');
     if (relevant.length > 0) {
@@ -454,6 +469,31 @@ class WebhookHandler {
       DEFAULT_SLACK_DEPLOY_CONFLICT
     );
     return ` — ⚠️ *конфликт с \`${result.targetBranch}\`*, нужно разрешить ${mention}`;
+  }
+
+  _formatUntestedDeployNotice() {
+    const mention = resolveSlackMentions(
+      process.env.SLACK_MENTION_DEPLOY_NO_TEST,
+      DEFAULT_SLACK_DEPLOY_NO_TEST
+    );
+    return mention
+      ? `⚠️ ${mention} ${UNTESTED_DEPLOY_NOTICE}`
+      : `⚠️ ${UNTESTED_DEPLOY_NOTICE}`;
+  }
+
+  _hasUntestedDeployLabel(labels) {
+    return (labels || []).some(label => String(label).trim() === UNTESTED_DEPLOY_LABEL);
+  }
+
+  async _fetchIssueLabels(issueKey) {
+    if (!this.jiraClient?.getIssueLabels) return [];
+
+    try {
+      return await this.jiraClient.getIssueLabels(issueKey);
+    } catch (error) {
+      logger.warn('Failed to fetch Jira labels', { issueKey, error: error.message });
+      return [];
+    }
   }
 
   async _fetchIssueComments(issueKey) {

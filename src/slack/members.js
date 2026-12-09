@@ -4,10 +4,12 @@ const SLACK_MEMBERS = {
   gevork: 'U05F9UFNHAS',
   jegor: 'U05FGEVH7L3',
   vitaly: 'U09JGNDH954',
+  maria: 'U06651L74PP',
 };
 
 const DEFAULT_SLACK_DEPLOY_DONE = 'gevork,jegor';
 const DEFAULT_SLACK_DEPLOY_CONFLICT = 'jegor';
+const DEFAULT_SLACK_DEPLOY_NO_TEST = 'maria';
 
 function expandSlackMentionTokens(raw) {
   const trimmed = String(raw).trim();
@@ -38,6 +40,7 @@ module.exports = {
   SLACK_MEMBERS,
   DEFAULT_SLACK_DEPLOY_DONE,
   DEFAULT_SLACK_DEPLOY_CONFLICT,
+  DEFAULT_SLACK_DEPLOY_NO_TEST,
   expandSlackMentionTokens,
   resolveSlackMentions,
 };

@@ -43,5 +43,8 @@ describe('resolveSlackMentions', () => {
     expect(resolveSlackMentions('vitaly', 'gevork,jegor')).toBe(
       `<@${SLACK_MEMBERS.vitaly}>`
     );
+    expect(resolveSlackMentions('maria', 'jegor')).toBe(
+      `<@${SLACK_MEMBERS.maria}>`
+    );
   });
 });

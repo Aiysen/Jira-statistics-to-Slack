@@ -974,3 +974,79 @@ describe('WebhookHandler deploy condition warning in deploy message', () => {
     expect(message).not.toContain(warningText);
   });
 });
+
+describe('WebhookHandler untested deploy notice', () => {
+  const noticeText = 'Задача загружается на прод без тестирования.';
+
+  function makeDeployReadyGitlab() {
+    return makeGitlabClient({
+      searchBranchesByIssueKey: jest.fn().mockResolvedValue([
+        { name: 'CPAYMENT-1417/feature' }
+      ])
+    });
+  }
+
+  test('mentions Maria when the issue has the БезТестирования label', async () => {
+    const slack = makeSlackClient();
+    const jiraClient = {
+      getIssueAllComments: jest.fn().mockResolvedValue([]),
+      getIssueLabels: jest.fn().mockResolvedValue(['БезТестирования', 'backend'])
+    };
+    const handler = new WebhookHandler(
+      makeDeployReadyGitlab(),
+      slack,
+      'https://jira.example.com',
+      null,
+      jiraClient
+    );
+
+    await handler.handleDeployReady('CPAYMENT-1417', null, 'Feature');
+
+    const message = slack.postDeployNotification.mock.calls[0][0];
+    expect(message).toContain(`<@${SLACK_MEMBERS.maria}>`);
+    expect(message).toContain(noticeText);
+    expect(jiraClient.getIssueLabels).toHaveBeenCalledWith('CPAYMENT-1417');
+  });
+
+  test('does not mention Maria when the label is absent', async () => {
+    const slack = makeSlackClient();
+    const jiraClient = {
+      getIssueAllComments: jest.fn().mockResolvedValue([]),
+      getIssueLabels: jest.fn().mockResolvedValue(['backend'])
+    };
+    const handler = new WebhookHandler(
+      makeDeployReadyGitlab(),
+      slack,
+      'https://jira.example.com',
+      null,
+      jiraClient
+    );
+
+    await handler.handleDeployReady('CPAYMENT-1417', null, 'Feature');
+
+    const message = slack.postDeployNotification.mock.calls[0][0];
+    expect(message).not.toContain(noticeText);
+    expect(message).not.toContain(`<@${SLACK_MEMBERS.maria}>`);
+  });
+
+  test('still posts the deploy message when label lookup fails', async () => {
+    const slack = makeSlackClient();
+    const jiraClient = {
+      getIssueAllComments: jest.fn().mockResolvedValue([]),
+      getIssueLabels: jest.fn().mockRejectedValue(new Error('jira down'))
+    };
+    const handler = new WebhookHandler(
+      makeDeployReadyGitlab(),
+      slack,
+      'https://jira.example.com',
+      null,
+      jiraClient
+    );
+
+    await handler.handleDeployReady('CPAYMENT-1417', null, 'Feature');
+
+    const message = slack.postDeployNotification.mock.calls[0][0];
+    expect(message).toContain('Ready for Deploy');
+    expect(message).not.toContain(noticeText);
+  });
+});
